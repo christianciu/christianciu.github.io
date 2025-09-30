@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔧 URL Fixer</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f9fafb;
+      padding: 2rem;
+      max-width: 800px;
+      margin: auto;
+      line-height: 1.5;
+    }
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      margin-bottom: 1rem;
+    }
+    textarea {
+      width: 100%;
+      height: 150px;
+      font-family: monospace;
+      padding: 10px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      resize: vertical;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px 16px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #1e40af;
+    }
+    .results {
+      margin-top: 20px;
+      padding: 12px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      word-wrap: break-word;
+    }
+    .results a {
+      display: inline-block;
+      margin: 5px;
+      padding: 4px 8px;
+      background: #e0e7ff;
+      color: #1d4ed8;
+      text-decoration: none;
+      font-weight: bold;
+      border-radius: 4px;
+    }
+    .results a:hover {
+      background: #c7d2fe;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔧 URL Fixer</h1>
+  <p>Paste broken URLs below (one per line):</p>
+
+  <textarea id="input" placeholder="Paste broken links here..."></textarea><br />
+  <button onclick="fixUrls()">Fix URLs</button>
+
+  <div class="results" id="output"></div>
+
+  <script>
+    // Detect if confirmation popup is enabled via ?confirm
+    const confirmEnabled = new URLSearchParams(window.location.search).has("confirm");
+
+    function fixUrls() {
+      const raw = document.getElementById("input").value.trim();
+      const lines = raw.split(/\r?\n/);
+      const outputEl = document.getElementById("output");
+      outputEl.innerHTML = "";
+
+      const fixedUrls = lines
+        .map(line => cleanUrl(line))
+        .filter(Boolean);
+
+      if (fixedUrls.length === 0) {
+        outputEl.textContent = "⚠️ No valid URLs found.";
+        return;
+      }
+
+      fixedUrls.forEach(url => {
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = url;
+
+        if (confirmEnabled) {
+          link.addEventListener("click", e => {
+            if (!confirm(`Are you sure you want to open:\n${url}`)) {
+              e.preventDefault();
+            }
+          });
+        }
+
+        outputEl.appendChild(link);
+        outputEl.appendChild(document.createTextNode(" "));
+      });
+    }
+
+    function cleanUrl(url) {
+      if (!url) return "";
+
+      url = url.trim();
+      url = url.replace(/\s+/g, "");
+
+      // ✅ Case 1: Twitter handle (@username) → media page
+      const handleMatch = url.match(/^@([A-Za-z0-9_]{1,30})$/);
+      if (handleMatch) {
+        const username = handleMatch[1];
+        return `https://x.com/${username}/media`;
+      }
+
+      // ✅ Case 2: Broken "Xhttps://" prefix → normalize
+      url = url.replace(/^[Xx]+https?:\/\//, "https://");
+
+      // ✅ Case 3: Remove unwanted prefixes (e.g. xpixiv.com → pixiv.com)
+      url = url.replace(/^xpixiv\.com/i, "pixiv.com");
+      url = url.replace(/^x\./i, "");
+
+      // ✅ Case 4: Fix ". com" spacing
+      url = url.replace(/\. ?com/i, ".com");
+
+      // ✅ Case 5: Add scheme if missing
+      if (!/^https?:\/\//i.test(url)) {
+        url = "https://" + url;
+      }
+
+      return url;
+    }
+  </script>
+</body>
+</html>
